@@ -1,5 +1,4 @@
 
-
 import os
 from datetime import date, datetime, timedelta
 
@@ -134,6 +133,13 @@ def dashboard():
         func.coalesce(func.sum(Medicine.quantity), 0)
     ).scalar()
 
+    # Calculate the total value of available medicine stock
+    total_inventory_value = db.session.query(
+        func.coalesce(
+            func.sum(Medicine.quantity * Medicine.price), 0
+        )
+    ).scalar()
+
     low_stock = Medicine.query.filter(
         Medicine.quantity <= Medicine.minimum_stock
     ).count()
@@ -153,6 +159,7 @@ def dashboard():
         "dashboard.html",
         total_medicines=total_medicines,
         total_stock=total_units,
+        total_inventory_value=total_inventory_value,
         low_stock_count=low_stock,
         expired_count=expired,
         recent_transactions=recent_transactions
@@ -534,4 +541,3 @@ if __name__ == "__main__":
         port=int(os.getenv("PORT", 5001)),
         debug=os.getenv("FLASK_DEBUG", "false").lower() == "true"
     )
-
