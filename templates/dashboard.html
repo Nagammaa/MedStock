@@ -1,0 +1,88 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard | MedStock{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Medicine Inventory Dashboard</h2>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted">Total Medicines</h6>
+                <h2>{{ total_medicines }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted">Total Stock Units</h6>
+                <h2>{{ total_stock }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted">Low Stock Items</h6>
+                <h2>{{ low_stock_count }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted">Expired Medicines</h6>
+                <h2>{{ expired_count }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h5>Recent Stock Transactions</h5>
+
+        {% if recent_transactions %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Medicine</th>
+                        <th>Type</th>
+                        <th>Quantity</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transaction in recent_transactions %}
+                    <tr>
+                        <td>{{ transaction.medicine.name }}</td>
+                        <td>{{ transaction.transaction_type }}</td>
+                        <td>{{ transaction.quantity }}</td>
+                        <td>{{ transaction.created_at.strftime('%d-%m-%Y %H:%M') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">No transactions recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="mt-4">
+    <a href="{{ url_for('medicines') }}" class="btn btn-primary">
+        Manage Medicines
+    </a>
+    <a href="{{ url_for('alerts') }}" class="btn btn-outline-danger">
+        View Alerts
+    </a>
+</div>
+{% endblock %}

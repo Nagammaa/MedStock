@@ -1,0 +1,71 @@
+
+{% extends "base.html" %}
+
+{% block title %}Alerts | MedStock{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Medicine Alerts</h2>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="text-danger">Expired Medicines</h5>
+
+        {% if expired_medicines %}
+        <ul class="list-group">
+            {% for medicine in expired_medicines %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>{{ medicine.name }} — Batch: {{ medicine.batch_number }}</span>
+                <span class="badge bg-danger">
+                    Expired on {{ medicine.expiry_date.strftime('%d-%m-%Y') }}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted mb-0">No expired medicines.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h5 class="text-warning">Expiring Within 30 Days</h5>
+
+        {% if expiring_medicines %}
+        <ul class="list-group">
+            {% for medicine in expiring_medicines %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>{{ medicine.name }} — Batch: {{ medicine.batch_number }}</span>
+                <span class="badge bg-warning text-dark">
+                    {{ medicine.expiry_date.strftime('%d-%m-%Y') }}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted mb-0">No medicines expiring soon.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h5 class="text-danger">Low Stock Medicines</h5>
+
+        {% if low_stock_medicines %}
+        <ul class="list-group">
+            {% for medicine in low_stock_medicines %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>{{ medicine.name }} — Batch: {{ medicine.batch_number }}</span>
+                <span class="badge bg-danger">
+                    {{ medicine.quantity }} remaining
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted mb-0">No low-stock medicines.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

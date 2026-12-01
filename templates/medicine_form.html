@@ -1,0 +1,70 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit' if medicine else 'Add' }} Medicine | MedStock{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="mb-4">
+                    {{ 'Edit Medicine' if medicine else 'Add New Medicine' }}
+                </h2>
+
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Medicine Name</label>
+                        <input type="text" name="name" class="form-control"
+                               value="{{ medicine.name if medicine else '' }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Category</label>
+                        <input type="text" name="category" class="form-control"
+                               value="{{ medicine.category if medicine else '' }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Batch Number</label>
+                        <input type="text" name="batch_number" class="form-control"
+                               value="{{ medicine.batch_number if medicine else '' }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Quantity</label>
+                        <input type="number" name="quantity" min="0" class="form-control"
+                               value="{{ medicine.quantity if medicine else 0 }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Minimum Stock Level</label>
+                        <input type="number" name="minimum_stock" min="0" class="form-control"
+                               value="{{ medicine.minimum_stock if medicine else 10 }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Price (₹)</label>
+                        <input type="number" name="price" min="0" step="0.01"
+                               class="form-control"
+                               value="{{ medicine.price if medicine else 0 }}" required>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">Expiry Date</label>
+                        <input type="date" name="expiry_date" class="form-control"
+                               value="{{ medicine.expiry_date.isoformat() if medicine else '' }}"
+                               required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        Save Medicine
+                    </button>
+                    <a href="{{ url_for('medicines') }}"
+                       class="btn btn-outline-secondary">Cancel</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

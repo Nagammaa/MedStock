@@ -1,0 +1,48 @@
+
+body {
+    background-color: #f4f6f9;
+    font-family: Arial, sans-serif;
+    color: #212529;
+}
+
+.navbar {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.card {
+    border: none;
+    border-radius: 12px;
+}
+
+.card-body {
+    padding: 22px;
+}
+
+h2 {
+    font-weight: 600;
+    color: #243b53;
+}
+
+.table {
+    vertical-align: middle;
+}
+
+.table thead {
+    background-color: #eaf0f7;
+}
+
+.btn {
+    border-radius: 6px;
+}
+
+.badge {
+    font-size: 11px;
+}
+
+.form-control {
+    border-radius: 6px;
+}
+
+main {
+    min-height: 85vh;
+}

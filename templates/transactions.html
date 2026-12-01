@@ -1,0 +1,47 @@
+
+{% extends "base.html" %}
+
+{% block title %}Transactions | MedStock{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Stock Transaction History</h2>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        {% if transactions %}
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Medicine</th>
+                        <th>Batch Number</th>
+                        <th>Transaction Type</th>
+                        <th>Quantity</th>
+                        <th>Date and Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transaction in transactions %}
+                    <tr>
+                        <td>{{ transaction.medicine.name }}</td>
+                        <td>{{ transaction.medicine.batch_number }}</td>
+                        <td>
+                            {% if transaction.transaction_type == 'IN' %}
+                                <span class="badge bg-success">Stock In</span>
+                            {% else %}
+                                <span class="badge bg-danger">Stock Out</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ transaction.quantity }}</td>
+                        <td>{{ transaction.created_at.strftime('%d-%m-%Y %H:%M') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">No stock transactions recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
