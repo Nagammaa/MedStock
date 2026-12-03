@@ -11,3 +11,4 @@ backups/
 
 # Generated Python files
 __pycache__/
+.DS_Store
