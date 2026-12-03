@@ -1,10 +1,12 @@
 
 import os
+import csv
+import io
 from datetime import date, datetime, timedelta
 
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, flash, jsonify
+    url_for, flash, jsonify, send_file
 )
 
 from flask_login import (
@@ -506,6 +508,188 @@ def transactions():
 # --------------------------------------------------
 # HEALTH CHECK
 # --------------------------------------------------
+
+
+# --------------------------------------------------
+# CSV PRODUCT CATALOGUE IMPORT
+# --------------------------------------------------
+
+@app.route("/products/import", methods=["GET", "POST"])
+@login_required
+def import_products():
+
+    required_columns = {
+        "name", "category", "batch_number", "quantity",
+        "minimum_stock", "price", "expiry_date"
+    }
+
+    summary = None
+
+    if request.method == "POST":
+
+        uploaded_file = request.files.get("file")
+
+        if not uploaded_file or not uploaded_file.filename:
+            flash("Please select a CSV file.", "danger")
+            return redirect(url_for("import_products"))
+
+        if not uploaded_file.filename.lower().endswith(".csv"):
+            flash("Only CSV files are supported.", "danger")
+            return redirect(url_for("import_products"))
+
+        try:
+            content = uploaded_file.read(5 * 1024 * 1024 + 1)
+
+            if len(content) > 5 * 1024 * 1024:
+                raise ValueError("File is too large. Maximum size is 5 MB.")
+
+            text_content = content.decode("utf-8-sig")
+            reader = csv.DictReader(io.StringIO(text_content))
+
+            if not reader.fieldnames:
+                raise ValueError("The CSV file is empty.")
+
+            reader.fieldnames = [
+                column.strip() for column in reader.fieldnames
+            ]
+
+            missing = required_columns - set(reader.fieldnames)
+
+            if missing:
+                raise ValueError(
+                    "Missing columns: " + ", ".join(sorted(missing))
+                )
+
+            existing_batches = {
+                batch[0] for batch in
+                db.session.query(Medicine.batch_number).all()
+            }
+
+            seen_batches = set()
+            imported = 0
+            skipped = 0
+            rejected = 0
+            errors = []
+
+            for row_number, row in enumerate(reader, start=2):
+
+                if row_number > 5001:
+                    raise ValueError("Maximum 5000 product rows allowed.")
+
+                try:
+                    name = (row.get("name") or "").strip()
+                    category = (row.get("category") or "").strip()
+                    batch_number = (row.get("batch_number") or "").strip()
+
+                    if not all([name, category, batch_number]):
+                        raise ValueError(
+                            "Name, category and batch number are required."
+                        )
+
+                    if (
+                        batch_number in existing_batches
+                        or batch_number in seen_batches
+                    ):
+                        skipped += 1
+                        continue
+
+                    quantity = int(row["quantity"])
+                    minimum_stock = int(row["minimum_stock"])
+                    price = float(row["price"])
+                    expiry_date = datetime.strptime(
+                        row["expiry_date"].strip(), "%Y-%m-%d"
+                    ).date()
+
+                    if quantity < 0 or minimum_stock < 0 or price < 0:
+                        raise ValueError(
+                            "Quantity, minimum stock and price "
+                            "cannot be negative."
+                        )
+
+                    medicine = Medicine(
+                        name=name,
+                        category=category,
+                        batch_number=batch_number,
+                        quantity=quantity,
+                        minimum_stock=minimum_stock,
+                        price=price,
+                        expiry_date=expiry_date
+                    )
+
+                    db.session.add(medicine)
+                    db.session.flush()
+
+                    if quantity > 0:
+                        db.session.add(StockTransaction(
+                            medicine_id=medicine.id,
+                            transaction_type="IN",
+                            quantity=quantity
+                        ))
+
+                    seen_batches.add(batch_number)
+                    imported += 1
+
+                except (ValueError, TypeError, KeyError) as error:
+                    rejected += 1
+                    if len(errors) < 20:
+                        errors.append(
+                            f"Row {row_number}: {error}"
+                        )
+
+            db.session.commit()
+
+            summary = {
+                "imported": imported,
+                "skipped": skipped,
+                "rejected": rejected,
+                "errors": errors
+            }
+
+        except (ValueError, UnicodeDecodeError, csv.Error) as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("CSV product import failed")
+            flash(
+                "Import failed due to a database or file error. "
+                "No imported changes were saved.",
+                "danger"
+            )
+
+    return render_template(
+        "product_import.html",
+        summary=summary
+    )
+
+
+@app.route("/products/template")
+@login_required
+def download_product_template():
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "name", "category", "batch_number", "quantity",
+        "minimum_stock", "price", "expiry_date"
+    ])
+
+    writer.writerow([
+        "Example Product", "PPE", "DEMO-BATCH-001",
+        100, 20, 15.00, "2027-12-31"
+    ])
+
+    memory_file = io.BytesIO(output.getvalue().encode("utf-8"))
+
+    return send_file(
+        memory_file,
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name="medstock_import_template.csv"
+    )
+
 
 @app.route("/health")
 def health():
