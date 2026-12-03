@@ -19,6 +19,8 @@ from sqlalchemy.exc import IntegrityError
 
 from config import Config
 from models import db, User, Medicine, StockTransaction
+from services.expiry_predictor import predict_expiry_risk
+from services.demand_forecaster import forecast_medicine_demand
 
 
 # --------------------------------------------------
@@ -94,9 +96,7 @@ def login():
 
         if user and user.check_password(password):
             login_user(user)
-
             flash("Welcome to MedStock!", "success")
-
             return redirect(url_for("dashboard"))
 
         flash("Invalid username or password.", "danger")
@@ -113,7 +113,6 @@ def login():
 def logout():
 
     logout_user()
-
     flash("You have been logged out.", "success")
 
     return redirect(url_for("login"))
@@ -135,7 +134,6 @@ def dashboard():
         func.coalesce(func.sum(Medicine.quantity), 0)
     ).scalar()
 
-    # Calculate the total value of available medicine stock
     total_inventory_value = db.session.query(
         func.coalesce(
             func.sum(Medicine.quantity * Medicine.price), 0
@@ -222,7 +220,7 @@ def add_medicine():
             ).date()
 
             if not all([name, category, batch_number]):
-                raise ValueError("All medicine details are required.")
+                raise ValueError("All product details are required.")
 
             if quantity < 0 or minimum_stock < 0 or price < 0:
                 raise ValueError("Values cannot be negative.")
@@ -251,25 +249,19 @@ def add_medicine():
                     transaction_type="IN",
                     quantity=quantity
                 )
-
                 db.session.add(transaction)
 
             db.session.commit()
 
             flash("Medicine added successfully.", "success")
-
             return redirect(url_for("medicines"))
 
         except (ValueError, TypeError) as error:
-
             db.session.rollback()
-
             flash(str(error), "danger")
 
         except IntegrityError:
-
             db.session.rollback()
-
             flash("This batch number already exists.", "danger")
 
     return render_template(
@@ -308,7 +300,7 @@ def edit_medicine(medicine_id):
             ).date()
 
             if not all([name, category, batch_number]):
-                raise ValueError("All medicine details are required.")
+                raise ValueError("All product details are required.")
 
             if quantity < 0 or minimum_stock < 0 or price < 0:
                 raise ValueError("Values cannot be negative.")
@@ -344,25 +336,19 @@ def edit_medicine(medicine_id):
                     transaction_type=transaction_type,
                     quantity=abs(difference)
                 )
-
                 db.session.add(transaction)
 
             db.session.commit()
 
-            flash("Medicine updated successfully.", "success")
-
+            flash("Product updated successfully.", "success")
             return redirect(url_for("medicines"))
 
         except (ValueError, TypeError) as error:
-
             db.session.rollback()
-
             flash(str(error), "danger")
 
         except IntegrityError:
-
             db.session.rollback()
-
             flash("This batch number already exists.", "danger")
 
     return render_template(
@@ -391,7 +377,7 @@ def delete_medicine(medicine_id):
     db.session.delete(medicine)
     db.session.commit()
 
-    flash("Medicine deleted successfully.", "success")
+    flash("Product deleted successfully.", "success")
 
     return redirect(url_for("medicines"))
 
@@ -400,10 +386,7 @@ def delete_medicine(medicine_id):
 # STOCK IN AND STOCK OUT
 # --------------------------------------------------
 
-@app.route(
-    "/stock/<int:medicine_id>",
-    methods=["POST"]
-)
+@app.route("/stock/<int:medicine_id>", methods=["POST"])
 @login_required
 def update_stock(medicine_id):
 
@@ -411,14 +394,12 @@ def update_stock(medicine_id):
 
     try:
         action = request.form.get("action", "").lower()
-
         quantity = int(request.form.get("quantity", 0))
 
         if quantity <= 0:
             raise ValueError("Quantity must be greater than zero.")
 
         if action == "in":
-
             medicine.quantity += quantity
             transaction_type = "IN"
 
@@ -445,12 +426,132 @@ def update_stock(medicine_id):
         flash("Stock updated successfully.", "success")
 
     except (ValueError, TypeError) as error:
-
         db.session.rollback()
-
         flash(str(error), "danger")
 
     return redirect(url_for("medicines"))
+
+
+# --------------------------------------------------
+# EXPIRY RISK INTELLIGENCE
+# --------------------------------------------------
+
+@app.route("/expiry-intelligence")
+@login_required
+def expiry_intelligence():
+
+    medicines = Medicine.query.order_by(
+        Medicine.expiry_date.asc()
+    ).all()
+
+    predictions = []
+
+    for medicine in medicines:
+        prediction = predict_expiry_risk(medicine)
+
+        predictions.append({
+            "medicine": medicine,
+            "prediction": prediction
+        })
+
+    risk_order = {
+        "Expired": 0,
+        "Critical": 1,
+        "High": 2,
+        "Medium": 3,
+        "Low": 4,
+        "Insufficient Data": 5,
+        "No Stock": 6
+    }
+
+    predictions.sort(
+        key=lambda item: risk_order.get(
+            item["prediction"]["risk"], 7
+        )
+    )
+
+    risk_summary = {
+        "Expired": 0,
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 0,
+        "Insufficient Data": 0,
+        "No Stock": 0
+    }
+
+    for item in predictions:
+        risk = item["prediction"]["risk"]
+
+        if risk in risk_summary:
+            risk_summary[risk] += 1
+
+    return render_template(
+        "expiry_intelligence.html",
+        predictions=predictions,
+        risk_summary=risk_summary
+    )
+
+
+# --------------------------------------------------
+# DEMAND FORECASTING
+# --------------------------------------------------
+
+@app.route("/demand-forecasting")
+@login_required
+def demand_forecasting():
+
+    medicines = Medicine.query.order_by(
+        Medicine.name.asc()
+    ).all()
+
+    forecasts = []
+
+    for medicine in medicines:
+
+        forecast = forecast_medicine_demand(medicine)
+
+        forecasts.append({
+            "medicine": medicine,
+            "forecast": forecast
+        })
+
+    # Prioritize products that require replenishment.
+    status_order = {
+        "Reorder Required": 0,
+        "Reorder Soon": 1,
+        "Low Demand": 2,
+        "Sufficient Stock": 3,
+        "Insufficient Data": 4
+    }
+
+    forecasts.sort(
+        key=lambda item: status_order.get(
+            item["forecast"]["status"], 5
+        )
+    )
+
+    # Count products in each forecast category.
+    forecast_summary = {
+        "Reorder Required": 0,
+        "Reorder Soon": 0,
+        "Sufficient Stock": 0,
+        "Low Demand": 0,
+        "Insufficient Data": 0
+    }
+
+    for item in forecasts:
+
+        status = item["forecast"]["status"]
+
+        if status in forecast_summary:
+            forecast_summary[status] += 1
+
+    return render_template(
+        "demand_forecasting.html",
+        forecasts=forecasts,
+        forecast_summary=forecast_summary
+    )
 
 
 # --------------------------------------------------
@@ -503,11 +604,6 @@ def transactions():
         "transactions.html",
         transactions=records
     )
-
-
-# --------------------------------------------------
-# HEALTH CHECK
-# --------------------------------------------------
 
 
 # --------------------------------------------------
@@ -596,6 +692,7 @@ def import_products():
                     quantity = int(row["quantity"])
                     minimum_stock = int(row["minimum_stock"])
                     price = float(row["price"])
+
                     expiry_date = datetime.strptime(
                         row["expiry_date"].strip(), "%Y-%m-%d"
                     ).date()
@@ -631,10 +728,9 @@ def import_products():
 
                 except (ValueError, TypeError, KeyError) as error:
                     rejected += 1
+
                     if len(errors) < 20:
-                        errors.append(
-                            f"Row {row_number}: {error}"
-                        )
+                        errors.append(f"Row {row_number}: {error}")
 
             db.session.commit()
 
@@ -652,6 +748,7 @@ def import_products():
         except Exception:
             db.session.rollback()
             app.logger.exception("CSV product import failed")
+
             flash(
                 "Import failed due to a database or file error. "
                 "No imported changes were saved.",
@@ -663,6 +760,10 @@ def import_products():
         summary=summary
     )
 
+
+# --------------------------------------------------
+# CSV PRODUCT TEMPLATE DOWNLOAD
+# --------------------------------------------------
 
 @app.route("/products/template")
 @login_required
@@ -681,7 +782,9 @@ def download_product_template():
         100, 20, 15.00, "2027-12-31"
     ])
 
-    memory_file = io.BytesIO(output.getvalue().encode("utf-8"))
+    memory_file = io.BytesIO(
+        output.getvalue().encode("utf-8")
+    )
 
     return send_file(
         memory_file,
@@ -690,6 +793,10 @@ def download_product_template():
         download_name="medstock_import_template.csv"
     )
 
+
+# --------------------------------------------------
+# HEALTH CHECK
+# --------------------------------------------------
 
 @app.route("/health")
 def health():
@@ -704,7 +811,6 @@ def health():
         }), 200
 
     except Exception:
-
         db.session.rollback()
 
         return jsonify({
