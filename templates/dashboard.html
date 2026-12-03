@@ -4,9 +4,11 @@
 {% block title %}Dashboard | MedStock{% endblock %}
 
 {% block content %}
-<h2 class="mb-4">Medicine Inventory Dashboard</h2>
 
+<h2 class="mb-4">MedStock Inventory Management and Alerts Dashboard</h2>
+<!-- Dashboard Statistics -->
 <div class="row g-3 mb-4">
+
     <div class="col-md-3">
         <div class="card shadow-sm">
             <div class="card-body">
@@ -42,15 +44,33 @@
             </div>
         </div>
     </div>
+
+    <!-- NEW: Total Inventory Value -->
+    <div class="col-md-3">
+        <div class="card shadow-sm border-success">
+            <div class="card-body">
+                <h6 class="text-muted">Total Inventory Value</h6>
+                <h2 class="text-success">
+                    ₹{{ "%.2f"|format(total_inventory_value) }}
+                </h2>
+            </div>
+        </div>
+    </div>
+
 </div>
 
+
+<!-- Recent Transactions -->
 <div class="card shadow-sm">
     <div class="card-body">
+
         <h5>Recent Stock Transactions</h5>
 
         {% if recent_transactions %}
+
         <div class="table-responsive">
             <table class="table table-striped">
+
                 <thead>
                     <tr>
                         <th>Medicine</th>
@@ -59,30 +79,47 @@
                         <th>Date</th>
                     </tr>
                 </thead>
+
                 <tbody>
                     {% for transaction in recent_transactions %}
+
                     <tr>
                         <td>{{ transaction.medicine.name }}</td>
                         <td>{{ transaction.transaction_type }}</td>
                         <td>{{ transaction.quantity }}</td>
-                        <td>{{ transaction.created_at.strftime('%d-%m-%Y %H:%M') }}</td>
+                        <td>
+                            {{ transaction.created_at.strftime('%d-%m-%Y %H:%M') }}
+                        </td>
                     </tr>
+
                     {% endfor %}
                 </tbody>
+
             </table>
         </div>
+
         {% else %}
+
         <p class="text-muted">No transactions recorded yet.</p>
+
         {% endif %}
+
     </div>
 </div>
 
+
+<!-- Dashboard Actions -->
 <div class="mt-4">
+
     <a href="{{ url_for('medicines') }}" class="btn btn-primary">
         Manage Medicines
     </a>
+
     <a href="{{ url_for('alerts') }}" class="btn btn-outline-danger">
         View Alerts
     </a>
+
 </div>
+
 {% endblock %}
+
