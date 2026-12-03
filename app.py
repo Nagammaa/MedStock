@@ -19,8 +19,10 @@ from sqlalchemy.exc import IntegrityError
 
 from config import Config
 from models import db, User, Medicine, StockTransaction
+
 from services.expiry_predictor import predict_expiry_risk
 from services.demand_forecaster import forecast_medicine_demand
+from services.redistribution_advisor import generate_redistribution_advice
 
 
 # --------------------------------------------------
@@ -516,7 +518,6 @@ def demand_forecasting():
             "forecast": forecast
         })
 
-    # Prioritize products that require replenishment.
     status_order = {
         "Reorder Required": 0,
         "Reorder Soon": 1,
@@ -531,7 +532,6 @@ def demand_forecasting():
         )
     )
 
-    # Count products in each forecast category.
     forecast_summary = {
         "Reorder Required": 0,
         "Reorder Soon": 0,
@@ -551,6 +551,86 @@ def demand_forecasting():
         "demand_forecasting.html",
         forecasts=forecasts,
         forecast_summary=forecast_summary
+    )
+
+
+# --------------------------------------------------
+# INTELLIGENT REDISTRIBUTION ADVISOR
+# --------------------------------------------------
+
+@app.route("/redistribution-advisor", methods=["GET", "POST"])
+@login_required
+def redistribution_advisor():
+
+    medicines = Medicine.query.order_by(
+        Medicine.name.asc()
+    ).all()
+
+    result = None
+    selected_medicine = None
+
+    if request.method == "POST":
+
+        medicine_id = request.form.get(
+            "medicine_id", type=int
+        )
+
+        selected_medicine = db.session.get(
+            Medicine, medicine_id
+        ) if medicine_id else None
+
+        if selected_medicine is None:
+            flash("Please select a valid product.", "danger")
+
+        else:
+            locations = []
+            validation_error = False
+
+            for number in range(1, 4):
+
+                name = request.form.get(
+                    f"location_{number}_name", ""
+                ).strip()
+
+                quantity = request.form.get(
+                    f"location_{number}_quantity",
+                    type=int
+                )
+
+                if not name:
+                    flash(
+                        f"Enter a name for Location {number}.",
+                        "danger"
+                    )
+                    validation_error = True
+                    break
+
+                if quantity is None or quantity < 0:
+                    flash(
+                        f"Enter a valid non-negative stock quantity "
+                        f"for Location {number}.",
+                        "danger"
+                    )
+                    validation_error = True
+                    break
+
+                locations.append({
+                    "name": name,
+                    "quantity": quantity
+                })
+
+            if not validation_error and len(locations) == 3:
+
+                result = generate_redistribution_advice(
+                    selected_medicine,
+                    locations
+                )
+
+    return render_template(
+        "redistribution_advisor.html",
+        medicines=medicines,
+        result=result,
+        selected_medicine=selected_medicine
     )
 
 
@@ -637,7 +717,9 @@ def import_products():
             content = uploaded_file.read(5 * 1024 * 1024 + 1)
 
             if len(content) > 5 * 1024 * 1024:
-                raise ValueError("File is too large. Maximum size is 5 MB.")
+                raise ValueError(
+                    "File is too large. Maximum size is 5 MB."
+                )
 
             text_content = content.decode("utf-8-sig")
             reader = csv.DictReader(io.StringIO(text_content))
@@ -670,12 +752,16 @@ def import_products():
             for row_number, row in enumerate(reader, start=2):
 
                 if row_number > 5001:
-                    raise ValueError("Maximum 5000 product rows allowed.")
+                    raise ValueError(
+                        "Maximum 5000 product rows allowed."
+                    )
 
                 try:
                     name = (row.get("name") or "").strip()
                     category = (row.get("category") or "").strip()
-                    batch_number = (row.get("batch_number") or "").strip()
+                    batch_number = (
+                        row.get("batch_number") or ""
+                    ).strip()
 
                     if not all([name, category, batch_number]):
                         raise ValueError(
@@ -730,7 +816,9 @@ def import_products():
                     rejected += 1
 
                     if len(errors) < 20:
-                        errors.append(f"Row {row_number}: {error}")
+                        errors.append(
+                            f"Row {row_number}: {error}"
+                        )
 
             db.session.commit()
 
