@@ -694,15 +694,22 @@ def alerts():
 @login_required
 def transactions():
 
-    records = (
-        StockTransaction.query
-        .order_by(StockTransaction.created_at.desc())
-        .all()
-    )
+    transaction_type = request.args.get("type", "").strip().upper()
+    query = StockTransaction.query
+
+    if transaction_type in {"IN", "OUT"}:
+        query = query.filter_by(transaction_type=transaction_type)
+    else:
+        transaction_type = ""
+
+    records = query.order_by(
+        StockTransaction.created_at.desc()
+    ).all()
 
     return render_template(
         "transactions.html",
-        transactions=records
+        transactions=records,
+        transaction_type=transaction_type
     )
 
 

@@ -3,7 +3,7 @@ import pytest
 from datetime import date, timedelta
 
 from app import app, db
-from models import User, Medicine
+from models import User, Medicine, StockTransaction
 
 
 @pytest.fixture
@@ -178,3 +178,37 @@ def test_health_check(client):
     assert response.status_code == 200
     assert response.json["status"] == "healthy"
     assert response.json["database"] == "connected"
+
+
+def test_transaction_type_filter(client):
+    login(client)
+    expiry_date = date.today() + timedelta(days=365)
+
+    with app.app_context():
+        medicine = Medicine(
+            name="Transaction Medicine", category="Tablet",
+            batch_number="TRANSACTION001", quantity=5,
+            minimum_stock=1, price=1.0, expiry_date=expiry_date
+        )
+        db.session.add(medicine)
+        db.session.flush()
+        db.session.add_all([
+            StockTransaction(
+                medicine_id=medicine.id,
+                transaction_type="IN",
+                quantity=10
+            ),
+            StockTransaction(
+                medicine_id=medicine.id,
+                transaction_type="OUT",
+                quantity=5
+            )
+        ])
+        db.session.commit()
+
+    response = client.get("/transactions?type=OUT")
+
+    assert response.status_code == 200
+    assert b"Stock Out" in response.data
+    assert b'class="badge bg-success">Stock In' not in response.data
+    assert b'value="OUT"' in response.data
