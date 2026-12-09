@@ -177,6 +177,7 @@ def dashboard():
 def medicines():
 
     search = request.args.get("search", "").strip()
+    category = request.args.get("category", "").strip()
 
     query = Medicine.query
 
@@ -186,12 +187,24 @@ def medicines():
             | Medicine.batch_number.ilike(f"%{search}%")
         )
 
+    if category:
+        query = query.filter(Medicine.category == category)
+
     medicine_list = query.order_by(Medicine.name).all()
+    categories = [
+        row[0] for row in
+        db.session.query(Medicine.category)
+        .distinct()
+        .order_by(Medicine.category)
+        .all()
+    ]
 
     return render_template(
         "medicines.html",
         medicines=medicine_list,
         search=search,
+        category=category,
+        categories=categories,
         today=date.today(),
         timedelta=timedelta
     )

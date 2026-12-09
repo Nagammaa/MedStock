@@ -117,6 +117,33 @@ def test_add_medicine(client):
         assert medicine.quantity == 100
 
 
+def test_medicine_category_filter(client):
+    login(client)
+    expiry_date = date.today() + timedelta(days=365)
+
+    with app.app_context():
+        db.session.add_all([
+            Medicine(
+                name="Paracetamol", category="Tablet",
+                batch_number="TABLET001", quantity=10,
+                minimum_stock=2, price=1.5, expiry_date=expiry_date
+            ),
+            Medicine(
+                name="Cough Syrup", category="Liquid",
+                batch_number="LIQUID001", quantity=5,
+                minimum_stock=1, price=3.0, expiry_date=expiry_date
+            )
+        ])
+        db.session.commit()
+
+    response = client.get("/medicines?category=Tablet")
+
+    assert response.status_code == 200
+    assert b"Paracetamol" in response.data
+    assert b"Cough Syrup" not in response.data
+    assert b'value="Tablet"' in response.data
+
+
 def test_health_check(client):
     response = client.get("/health")
 
