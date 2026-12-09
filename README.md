@@ -9,12 +9,14 @@ The project demonstrates the integration of DevOps practices into a web applicat
 ### Core Inventory Management
 - Admin login and logout
 - Add, update, view, and delete pharmacy products
+- Search inventory by medicine name or batch number and filter by category
 - Bulk product catalogue import using CSV files
 - Manage stock-in and stock-out transactions
+- Filter transaction history by stock-in or stock-out
 - Track product batch numbers and expiry dates
 - Identify expired and near-expiry products
 - Low-stock alerts
-- Dashboard with inventory statistics and inventory value
+- Dashboard with inventory statistics, inventory value, and a 30-day expiry count
 - Transaction history
 
 ### Intelligent Inventory Features
