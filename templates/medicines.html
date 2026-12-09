@@ -13,6 +13,29 @@
 
 <div class="card shadow-sm">
     <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <input type="search" name="search" class="form-control"
+                       placeholder="Search name or batch number"
+                       value="{{ search }}">
+            </div>
+            <div class="col-md-4">
+                <select name="category" class="form-select">
+                    <option value="">All categories</option>
+                    {% for available_category in categories %}
+                    <option value="{{ available_category }}"
+                            {% if category == available_category %}selected{% endif %}>
+                        {{ available_category }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary">Filter</button>
+                <a href="{{ url_for('medicines') }}" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+
         {% if medicines %}
         <div class="table-responsive">
             <table class="table table-hover align-middle">
