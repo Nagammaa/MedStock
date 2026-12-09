@@ -8,6 +8,27 @@
 
 <div class="card shadow-sm">
     <div class="card-body">
+        <form method="GET" class="row g-2 mb-3">
+            <div class="col-md-4">
+                <select name="type" class="form-select">
+                    <option value="">All transaction types</option>
+                    <option value="IN"
+                            {% if transaction_type == "IN" %}selected{% endif %}>
+                        Stock In
+                    </option>
+                    <option value="OUT"
+                            {% if transaction_type == "OUT" %}selected{% endif %}>
+                        Stock Out
+                    </option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary">Filter</button>
+                <a href="{{ url_for('transactions') }}"
+                   class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+
         {% if transactions %}
         <div class="table-responsive">
             <table class="table table-striped align-middle">
